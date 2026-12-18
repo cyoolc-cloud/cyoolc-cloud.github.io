@@ -174,6 +174,42 @@ const PEOPLE = [
 // plain: Research 페이지에 보이는 쉬운 설명 (초록 기반, 핵심 발견과 함의 중심)
 const WORKS = [
   {
+    "id": "p31",
+    "label": "실패의 계층론",
+    "title": "실패의 계층론: 공무원시험 실패 이후의 노동시장 결과는 모두에게 동일한가?",
+    "titleAlt": "The Stratification of Failure: Do the Labor Market Consequences of Civil Service Exam Failure Differ by Social Class?",
+    "year": 2026,
+    "kind": "paper",
+    "authors": [
+      "최율",
+      "이하영",
+      "전병찬"
+    ],
+    "venues": [
+      "한국사회학, 60(4), 1–38"
+    ],
+    "doi": "10.21562/kjs.2026.11.60.4.1",
+    "keywords": [
+      "능력주의",
+      "실패",
+      "사회계층",
+      "노동시장 이행",
+      "공무원시험",
+      "Meritocracy",
+      "Failure",
+      "Social Class",
+      "Labor Market Transition",
+      "Civil Service Examination"
+    ],
+    "summary": "대졸자직업이동경로조사(GOMS) 2009–2019년 통합자료에 다항 로지스틱 회귀분석을 적용한 결과, 합격하지 못한 직업 진입시험 준비경험자는 모든 계층에서 비준비자보다 비취업 확률이 높고 정규직 취업 확률이 낮았다. 비취업 격차는 하위계층에서 가장 크고 상위계층에서 가장 작았으며, 300인 미만 사업체 정규직 취업 확률은 하위·중간계층에서만 유의하게 낮아 ‘실패 비용의 역계층화’가 나타났다.",
+    "plain": "공무원시험은 누구에게나 같은 규칙이 적용되는 공정한 경쟁으로 여겨집니다. 그렇다면 떨어진 뒤의 삶도 모두에게 같을까요? 대졸자 13만여 명의 자료로 시험에 합격하지 못한 사람들의 첫 노동시장 진입을 살펴보니, 어느 계층이든 시험을 준비하지 않은 사람보다 취업하지 못할 가능성이 높고 정규직이 될 가능성은 낮았습니다. <strong>그런데 그 불리함은 하위계층에서 가장 컸고, 상위계층에서 가장 작았습니다.</strong> 중소 사업체 정규직으로 옮겨 가기 어려운 것도, 일하지 않은 채 준비를 이어 가는 것도 하위·중간계층에서 두드러졌습니다. 시험 능력주의의 불평등은 누가 합격하느냐에서 끝나지 않습니다. 실패한 뒤 다시 출발할 수 있는 조건부터 계층에 따라 다릅니다.",
+    "themes": [
+      "labor",
+      "class",
+      "hetero"
+    ]
+  },
+  {
     "id": "p30",
     "label": "도심 SMR 입지 수용성",
     "title": "Heterogeneity in community acceptance of urban SMR siting: A contingent valuation and latent class analysis",
@@ -462,26 +498,6 @@ const WORKS = [
       "highered",
       "gender",
       "stem"
-    ]
-  },
-  {
-    "id": "exam-failure",
-    "label": "실패자의 계층론",
-    "title": "실패자의 계층론: 공무원 시험 불합격자의 노동시장 진입에 관한 연구",
-    "year": 2023,
-    "kind": "talk",
-    "authors": [
-      "전병찬",
-      "이하영",
-      "최율"
-    ],
-    "venues": [
-      "2023.12 한국사회학회 후기사회학대회",
-      "2023.12 한국조사연구학회 추계학술대회"
-    ],
-    "themes": [
-      "labor",
-      "class"
     ]
   },
   {
