@@ -69,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Build graph ----------
   // 네트워크에는 학생(재학생·졸업생)만 저자로 표시
-  const personByName = Object.fromEntries(PEOPLE.filter((p) => p.role !== 'director').map((p) => [p.name, p]));
+  const personByName = Object.fromEntries(PEOPLE.filter((p) => p.role !== 'director' && !p.hideInNetwork).map((p) => [p.name, p]));
   const themeCount = {};
   WORKS.forEach((w) => w.themes.forEach((t) => (themeCount[t] = (themeCount[t] || 0) + 1)));
   const workCount = {};

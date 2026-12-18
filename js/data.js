@@ -26,6 +26,7 @@ const THEMES = {
 // 구성원. role: 'director' | 'member'(석사과정) | 'alumni'(졸업생)
 // school: 중앙대학교가 아닌 경우만 표시 (예: 한국교원대학교 재직 시절 지도 학생)
 // 네트워크에는 학생(member, alumni) 중 연구가 연결된 사람만 초록색 노드로 표시됩니다.
+// hideInNetwork: true 인 사람은 네트워크에서만 빠지고 People 페이지에는 그대로 나옵니다.
 const PEOPLE = [
   {
     "id": "choi",
@@ -130,6 +131,7 @@ const PEOPLE = [
   },
   {
     "id": "jsjeong",
+    "hideInNetwork": true,
     "name": "정준서",
     "en": "",
     "role": "alumni",
