@@ -479,8 +479,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const bx1 = Math.max(...xs) + pad;
     const by0 = Math.min(...ys) - pad;
     const by1 = Math.max(...ys) + pad;
-    // 빈 영역에 딱 맞는 크기보다 살짝 크게 시작
-    scale = 1.12 * Math.min(1.2, (area.x1 - area.x0) / (bx1 - bx0), (area.y1 - area.y0) / (by1 - by0));
+    // 빈 영역에 딱 맞는 크기보다 살짝 작게 시작 (여백 확보)
+    scale = 0.9 * Math.min(1.2, (area.x1 - area.x0) / (bx1 - bx0), (area.y1 - area.y0) / (by1 - by0));
     tx = (area.x0 + area.x1) / 2 - scale * ((bx0 + bx1) / 2);
     ty = (area.y0 + area.y1) / 2 - scale * ((by0 + by1) / 2);
   }
