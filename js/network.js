@@ -99,6 +99,55 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // ---------- Depth (앞쪽일수록 최근 연구) ----------
+  const yearOf = (w) => Number(w.year) || Math.max(...(w.venues || []).map((v) => Number((v.match(/(19|20)\d{2}/) || [0])[0])));
+  const Z_RANGE = 120;
+  const FOCAL = 1200;
+  const SWAY = 0.1; // 좌우로 도는 최대 각도(라디안, 약 6도)
+  {
+    const years = WORKS.map(yearOf).sort((a, b) => a - b);
+    // 연도 순위로 고르게 펼침 (같은 해는 같은 깊이)
+    const depthOf = (y) => ((years.indexOf(y) + years.lastIndexOf(y)) / (years.length - 1) - 1) * Z_RANGE;
+    const mean = (ws) => ws.reduce((sum, w) => sum + depthOf(yearOf(w)), 0) / ws.length;
+    nodes.forEach((d) => {
+      if (d.type === 'work') d.z = depthOf(yearOf(d.ref));
+      else if (d.type === 'theme') d.z = mean(WORKS.filter((w) => w.themes.includes(d.key)));
+      else d.z = mean(WORKS.filter((w) => w.authors.includes(d.ref.name)));
+    });
+  }
+  // 모바일은 네트워크가 작으므로 깊이도 절반으로
+  const zOf = (d) => d.z * (isMobile() ? 0.5 : 1);
+  // 세로축을 중심으로 돌린 뒤 원근을 적용한 화면 위치
+  const project = (d, x, y, a) => {
+    const dx = x - center.x;
+    const z = zOf(d);
+    const depth = z * Math.cos(a) - dx * Math.sin(a);
+    const k = FOCAL / (FOCAL - depth);
+    return { x: center.x + (dx * Math.cos(a) + z * Math.sin(a)) * k, y: center.y + (y - center.y) * k, k, depth };
+  };
+  const mix = (hex, to, f) => {
+    const c = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+    return `rgb(${[0, 1, 2].map((i) => Math.round(c(hex, i) + (c(to, i) - c(hex, i)) * f)).join(',')})`;
+  };
+  // 무광 구: 왼쪽 위에서 빛이 오는 명암
+  const drawSphere = (x, y, rr, base, fog) => {
+    const g = ctx.createRadialGradient(x - rr * 0.36, y - rr * 0.4, rr * 0.05, x, y, rr * 1.02);
+    const f = (to, amt) => mix(base, to, amt).match(/\d+/g).map((v, i) => Math.round(v * (1 - fog) + [243, 241, 236][i] * fog));
+    g.addColorStop(0, `rgb(${f('#ffffff', 0.62)})`);
+    g.addColorStop(0.4, `rgb(${f('#ffffff', 0.14)})`);
+    g.addColorStop(0.8, `rgb(${f('#000000', 0.1)})`);
+    g.addColorStop(1, `rgb(${f('#000000', 0.34)})`);
+    ctx.save();
+    ctx.shadowColor = 'rgba(40, 32, 22, 0.24)';
+    ctx.shadowBlur = rr * 0.5 * scale * DPR;
+    ctx.shadowOffsetY = rr * 0.22 * scale * DPR;
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+  };
+
   // ---------- Canvas setup ----------
   const canvas = document.getElementById('network-viz');
   const tooltip = document.getElementById('net-tooltip');
@@ -179,6 +228,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------- Drawing ----------
   let hovered = null;
   let dragNode = null;
+  let angle = 0;
+  let phase = 0;
+  let lastT = null;
+  let order = nodes;
 
   const isNeighbor = (d) =>
     hovered && links.some((l) => (l.source === hovered && l.target === d) || (l.target === hovered && l.source === d));
@@ -187,6 +240,41 @@ document.addEventListener('DOMContentLoaded', () => {
   const DRIFT = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const DRIFT_AMP = 3.5;
 
+  const MONO = "'Space Mono', ui-monospace, monospace";
+  // 좌표 격자: 네트워크와 함께 움직이고 확대되는 작은 십자 눈금
+  const drawGrid = () => {
+    const step = 60;
+    const arm = 2.5 / scale;
+    const left = isMobile() || W <= 1000 ? 0 : 616;
+    const x0 = Math.ceil((left - tx) / scale / step) * step;
+    const y0 = Math.ceil(-ty / scale / step) * step;
+    ctx.beginPath();
+    for (let x = x0; x < (W - tx) / scale; x += step) {
+      for (let y = y0; y < (H - ty) / scale; y += step) {
+        ctx.moveTo(x - arm, y);
+        ctx.lineTo(x + arm, y);
+        ctx.moveTo(x, y - arm);
+        ctx.lineTo(x, y + arm);
+      }
+    }
+    ctx.strokeStyle = 'rgba(60, 54, 46, 0.2)';
+    ctx.lineWidth = 0.8 / scale;
+    ctx.stroke();
+  };
+  // 그림 설명: 노드·연결 수는 데이터에서 자동 계산
+  const drawCaption = () => {
+    if (isMobile() || W <= 1000) return;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#3b3833';
+    ctx.font = `700 11px ${MONO}`;
+    ctx.fillText('Fig. 1. Author–work–topic network', 640, H - 52);
+    ctx.fillStyle = '#77716a';
+    ctx.font = `400 11px ${MONO}`;
+    ctx.fillText(`nodes = ${nodes.length}, edges = ${links.length}; depth = year (front: recent)`, 640, H - 35);
+  };
+
   const draw = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W * DPR, H * DPR);
@@ -194,11 +282,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 은은한 떨림: 점마다 다른 위상으로 아주 작게 흔들림 (마우스를 올린 점은 고정)
     const t = performance.now() / 1000;
+    // 천천히 좌우로 돎. 점을 가리키거나 끄는 동안은 멈춤
+    if (lastT !== null && DRIFT && !hovered && !dragNode) {
+      phase += Math.min(0.05, t - lastT) * 0.3;
+      angle = SWAY * Math.sin(phase);
+    }
+    lastT = t;
     nodes.forEach((d, i) => {
       const amp = DRIFT && d !== hovered && d !== dragNode ? DRIFT_AMP : 0;
-      d.px = d.x + amp * Math.sin(t * 1.1 + i * 1.7);
-      d.py = d.y + amp * Math.cos(t * 0.9 + i * 2.3);
+      const q = project(d, d.x + amp * Math.sin(t * 1.1 + i * 1.7), d.y + amp * Math.cos(t * 0.9 + i * 2.3), angle);
+      d.px = q.x;
+      d.py = q.y;
+      d.k = q.k;
+      // 뒤쪽일수록 바탕색에 가까워짐
+      d.fog = Math.min(0.5, Math.max(0, 0.22 - q.depth / 420));
+      d.depth = q.depth;
     });
+    order = [...nodes].sort((a, b) => a.depth - b.depth);
+
+    drawGrid();
 
     links.forEach((l) => {
       const hot = hovered && (l.source === hovered || l.target === hovered);
@@ -209,14 +311,19 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.strokeStyle = colorOf(hovered).line;
         ctx.lineWidth = isMobile() ? 2.4 : 2;
       } else {
-        ctx.strokeStyle = hovered ? 'rgba(60, 54, 46, 0.08)' : 'rgba(60, 54, 46, 0.22)';
-        ctx.lineWidth = 1;
+        const author = l.source.type === 'person';
+        ctx.strokeStyle = hovered ? 'rgba(60, 54, 46, 0.08)' : author ? 'rgba(53, 80, 63, 0.6)' : 'rgba(60, 54, 46, 0.26)';
+        ctx.lineWidth = author ? 1 : 0.8;
+        if (!hovered) ctx.globalAlpha = 1 - (l.source.fog + l.target.fog) * 0.75;
       }
+      ctx.setLineDash(l.source.type === 'person' ? [4, 3] : []);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     });
 
-    nodes.forEach((d) => {
-      const r = nodeR(d);
+    order.forEach((d) => {
+      const r = nodeR(d) * d.k;
       const c = colorOf(d);
       const isHov = d === hovered;
       const dim = hovered && !isHov && !isNeighbor(d);
@@ -233,20 +340,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const wobble = DRIFT && !isHov && d !== dragNode ? d.gummy * 1.9 : null;
         drawGummy(d.px, d.py, r, GUMMY[d.gummy % GUMMY.length], isHov, wobble);
       } else {
-        ctx.beginPath();
-        ctx.arc(d.px, d.py, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHov ? c.hover : c.base;
-        ctx.shadowBlur = isHov ? 12 : 2;
-        ctx.shadowColor = c.glow;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        const talk = d.type === 'work' && d.ref.kind === 'talk';
+        drawSphere(d.px, d.py, d.type === 'theme' ? r : r - 1, isHov ? c.hover : talk ? '#c9c1b3' : d.type === 'theme' ? '#b07c42' : '#2b4c7a', isHov ? 0 : d.fog);
       }
       ctx.globalAlpha = 1;
     });
 
     // 이름은 점을 모두 그린 뒤 맨 위에 그려서 다른 점에 가려지지 않게 함
-    nodes.forEach((d) => {
-      const r = nodeR(d);
+    order.forEach((d) => {
+      const r = nodeR(d) * d.k;
       const c = colorOf(d);
       const isHov = d === hovered;
       ctx.globalAlpha = hovered && !isHov && !isNeighbor(d) ? 0.25 : 1;
@@ -260,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.textBaseline = 'top';
         ctx.lineWidth = 4 / scale;
         ctx.strokeStyle = 'rgba(243, 241, 236, 0.95)';
-        const text = d.type === 'theme' ? `# ${d.label}` : d.label;
+        const text = d.label;
         const pos = isMobile() ? null : LABEL_POS[d.id];
         let lx = d.px;
         let ly = d.py + r + 4;
@@ -274,11 +376,12 @@ document.addEventListener('DOMContentLoaded', () => {
           ly = d.py;
         }
         ctx.strokeText(text, lx, ly);
-        ctx.fillStyle = d.type === 'theme' ? c.hover : d.type === 'person' ? c.hover : '#161616';
+        ctx.fillStyle = d.type === 'work' ? '#161616' : d.type === 'theme' ? '#5f4120' : c.hover;
         ctx.fillText(text, lx, ly);
       }
       ctx.globalAlpha = 1;
     });
+    drawCaption();
   };
   // 첫 화면 배치: 미리 자리를 잡은 뒤 좌우를 뒤집어 보여줌 (매번 같은 모양)
   const MIRROR_X = true;
@@ -303,9 +406,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const nodeAt = (cx, cy, touch) => {
     const p = toWorld(cx, cy);
     const pad = touch ? 12 : 5;
-    for (let i = nodes.length - 1; i >= 0; i -= 1) {
-      const d = nodes[i];
-      if (Math.hypot(d.x - p.x, d.y - p.y) <= nodeR(d) + pad / scale) return d;
+    for (let i = order.length - 1; i >= 0; i -= 1) {
+      const d = order[i];
+      if (Math.hypot(d.px - p.x, d.py - p.y) <= nodeR(d) * d.k + pad / scale) return d;
     }
     return null;
   };
@@ -406,8 +509,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (dragNode) {
       const w = toWorld(p.x, p.y);
-      dragNode.fx = w.x;
-      dragNode.fy = w.y;
+      // 투영의 역산: 화면에서 잡은 위치에 점이 그대로 따라오게 함
+      const u = (w.x - center.x) / FOCAL;
+      const z = zOf(dragNode);
+      const dx = (u * (FOCAL - z * Math.cos(angle)) - z * Math.sin(angle)) / (Math.cos(angle) + u * Math.sin(angle));
+      const k = project(dragNode, center.x + dx, center.y, angle).k;
+      dragNode.fx = center.x + dx;
+      dragNode.fy = center.y + (w.y - center.y) / k;
       sim.alpha(0.1).restart();
       return;
     }
@@ -480,10 +588,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobile = isMobile();
     const area = mobile
       ? { x0: 16, x1: W - 16, y0: 84, y1: H - 16 }
-      : { x0: W > 1000 ? 32 + 560 + 48 : 32, x1: W - 40, y0: 110, y1: H - 100 };
+      : { x0: W > 1000 ? 32 + 560 + 48 : 32, x1: W - 40, y0: 110, y1: H - 120 };
     const pad = 30;
-    const xs = nodes.map((d) => d.x);
-    const ys = nodes.map((d) => d.y);
+    const pts = [-SWAY, 0, SWAY].flatMap((a) => nodes.map((d) => project(d, d.x, d.y, a)));
+    const xs = pts.map((q) => q.x);
+    const ys = pts.map((q) => q.y);
     const bx0 = Math.min(...xs) - pad;
     const bx1 = Math.max(...xs) + pad;
     const by0 = Math.min(...ys) - pad;
