@@ -219,9 +219,9 @@ document.addEventListener('DOMContentLoaded', () => {
       .force('link', d3.forceLink(links).id((d) => d.id).distance(fp.linkDistance).strength(0.6))
       .force('charge', d3.forceManyBody().strength((d) => (d.type === 'theme' ? fp.chargeTheme : fp.chargeOther)))
       .force('center', d3.forceCenter(center.x, center.y))
-      // 모바일은 폭이 좁으므로 가로로 모으고 세로로 펼침
-      .force('x', d3.forceX(center.x).strength(isMobile() ? 0.16 : 0.06))
-      .force('y', d3.forceY(center.y).strength(isMobile() ? 0.05 : 0.06))
+      // 모바일은 좁은 화면을 고르게 채우도록 조금 더 모음 (x를 줄이면 옆으로, y를 줄이면 위아래로 퍼짐)
+      .force('x', d3.forceX(center.x).strength(isMobile() ? 0.12 : 0.06))
+      .force('y', d3.forceY(center.y).strength(isMobile() ? 0.1 : 0.06))
       .force('collision', d3.forceCollide().radius((d) => nodeR(d) + fp.collide + (d.type === 'person' ? fp.collidePerson : 0)));
   };
   applyForces();
