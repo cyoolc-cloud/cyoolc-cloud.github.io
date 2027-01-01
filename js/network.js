@@ -241,6 +241,15 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fill();
         ctx.shadowBlur = 0;
       }
+      ctx.globalAlpha = 1;
+    });
+
+    // 이름은 점을 모두 그린 뒤 맨 위에 그려서 다른 점에 가려지지 않게 함
+    nodes.forEach((d) => {
+      const r = nodeR(d);
+      const c = colorOf(d);
+      const isHov = d === hovered;
+      ctx.globalAlpha = hovered && !isHov && !isNeighbor(d) ? 0.25 : 1;
 
       // 주제·구성원 이름은 항상, 연구 제목은 마우스를 올렸을 때만 표시
       const showLabel = d.type !== 'work' || isHov || (hovered && isNeighbor(d));
@@ -479,8 +488,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const bx1 = Math.max(...xs) + pad;
     const by0 = Math.min(...ys) - pad;
     const by1 = Math.max(...ys) + pad;
-    // 빈 영역에 딱 맞는 크기보다 살짝 작게 시작 (여백 확보)
-    scale = 0.9 * Math.min(1.2, (area.x1 - area.x0) / (bx1 - bx0), (area.y1 - area.y0) / (by1 - by0));
+    // 빈 영역에 딱 맞는 크기로 시작
+    scale = Math.min(1.2, (area.x1 - area.x0) / (bx1 - bx0), (area.y1 - area.y0) / (by1 - by0));
     tx = (area.x0 + area.x1) / 2 - scale * ((bx0 + bx1) / 2);
     ty = (area.y0 + area.y1) / 2 - scale * ((by0 + by1) / 2);
   }
