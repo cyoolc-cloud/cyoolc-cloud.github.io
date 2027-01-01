@@ -131,7 +131,6 @@ const PEOPLE = [
   },
   {
     "id": "jsjeong",
-    "hideInNetwork": true,
     "name": "정준서",
     "en": "",
     "role": "alumni",

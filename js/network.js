@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 출간 논문은 파란색, 학회 발표는 연한 회색
   // 다른 이름과 겹치는 노드는 이름 위치를 따로 지정 ('above' | 'left'), 데스크톱에만 적용
-  const LABEL_POS = { 't:lifecourse': 'above' };
+  const LABEL_POS = {};
   // 학생 노드는 하리보 곰젤리 모양, 학생마다 다른 젤리 색
   const GUMMY = ['#e8413c', '#f39a1e', '#f2c81d', '#4caf50', '#a51d2d', '#c0307a', '#ef6a3a', '#7cbf3a', '#f05a7e', '#f7b733', '#3fa66b'];
   const gummyPath = (x, y, r) => {
