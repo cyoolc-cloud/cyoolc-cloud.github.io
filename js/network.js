@@ -219,8 +219,9 @@ document.addEventListener('DOMContentLoaded', () => {
       .force('link', d3.forceLink(links).id((d) => d.id).distance(fp.linkDistance).strength(0.6))
       .force('charge', d3.forceManyBody().strength((d) => (d.type === 'theme' ? fp.chargeTheme : fp.chargeOther)))
       .force('center', d3.forceCenter(center.x, center.y))
-      .force('x', d3.forceX(center.x).strength(0.06))
-      .force('y', d3.forceY(center.y).strength(0.06))
+      // 모바일은 폭이 좁으므로 가로로 모으고 세로로 펼침
+      .force('x', d3.forceX(center.x).strength(isMobile() ? 0.16 : 0.06))
+      .force('y', d3.forceY(center.y).strength(isMobile() ? 0.05 : 0.06))
       .force('collision', d3.forceCollide().radius((d) => nodeR(d) + fp.collide + (d.type === 'person' ? fp.collidePerson : 0)));
   };
   applyForces();
@@ -274,6 +275,62 @@ document.addEventListener('DOMContentLoaded', () => {
     ctx.font = `400 11px ${MONO}`;
     ctx.fillText(`nodes = ${nodes.length}, edges = ${links.length}; depth = year (front: recent)`, 640, H - 35);
   };
+
+  // ---------- 모바일 이름 자리 ----------
+  // 이름마다 점의 아래·위·좌우 중 다른 이름·점과 가장 덜 겹치는 자리를 고름.
+  // 회전 양 끝과 가운데를 함께 계산하므로 도는 동안 자리가 바뀌지 않음
+  const labelSize = (d) => Math.max(11, (d.type === 'work' ? 12.5 : isMobile() ? 12 : 13) / scale);
+  const named = nodes.filter((d) => d.type !== 'work');
+  const overlap = (a, b) =>
+    Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  function placeLabels() {
+    if (!isMobile()) return;
+    const angles = [-SWAY, 0, SWAY];
+    const fs = labelSize(named[0]);
+    ctx.font = `600 ${fs}px 'Noto Sans KR', sans-serif`;
+    const info = named.map((d) => {
+      const w = ctx.measureText(d.label).width;
+      const at = angles.map((a) => {
+        const q = project(d, d.x, d.y, a);
+        const rr = nodeR(d) * q.k;
+        return { x: q.x, y: q.y, r: rr, dot: { x0: q.x - rr, x1: q.x + rr, y0: q.y - rr, y1: q.y + rr } };
+      });
+      const box = (pos) =>
+        at.map(({ x, y, r }) => {
+          if (pos === 'left') return { x0: x - r - 5 - w, x1: x - r - 5, y0: y - fs * 0.55, y1: y + fs * 0.55 };
+          if (pos === 'right') return { x0: x + r + 5, x1: x + r + 5 + w, y0: y - fs * 0.55, y1: y + fs * 0.55 };
+          if (pos === 'above') return { x0: x - w / 2, x1: x + w / 2, y0: y - r - 4 - fs, y1: y - r - 4 };
+          return { x0: x - w / 2, x1: x + w / 2, y0: y + r + 4, y1: y + r + 4 + fs };
+        });
+      return { d, at, boxes: { below: box('below'), above: box('above'), right: box('right'), left: box('left') }, pos: 'below' };
+    });
+    const edge0 = (6 - tx) / scale;
+    const edge1 = (W - 6 - tx) / scale;
+    const cost = (n, pos) => {
+      let c = pos === 'below' ? 0 : fs * fs * 0.15;
+      n.boxes[pos].forEach((b, i) => {
+        c += (Math.max(0, edge0 - b.x0) + Math.max(0, b.x1 - edge1)) * fs * 4;
+        info.forEach((m) => {
+          if (m === n) return;
+          c += overlap(b, m.boxes[m.pos][i]) * 2 + overlap(b, m.at[i].dot);
+        });
+      });
+      return c;
+    };
+    // 더 나아지지 않을 때까지 한 이름씩 자리를 바꿔 봄
+    for (let round = 0; round < 12; round += 1) {
+      let changed = false;
+      info.forEach((n) => {
+        const best = Object.keys(n.boxes).reduce((a, b) => (cost(n, b) < cost(n, a) - 0.01 ? b : a), n.pos);
+        if (best !== n.pos) {
+          n.pos = best;
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    info.forEach((n) => (n.d.labelPos = n.pos));
+  }
 
   const draw = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -356,14 +413,14 @@ document.addEventListener('DOMContentLoaded', () => {
       // 주제·구성원 이름은 항상, 연구 제목은 마우스를 올렸을 때만 표시
       const showLabel = d.type !== 'work' || isHov || (hovered && isNeighbor(d));
       if (showLabel) {
-        const fs = Math.max(11, (d.type === 'work' ? 12.5 : 13) / scale);
+        const fs = labelSize(d);
         ctx.font = `${d.type === 'work' ? 500 : 600} ${fs}px 'Noto Sans KR', sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.lineWidth = 4 / scale;
         ctx.strokeStyle = 'rgba(243, 241, 236, 0.95)';
         const text = d.label;
-        const pos = isMobile() ? null : LABEL_POS[d.id];
+        const pos = isMobile() ? d.labelPos : LABEL_POS[d.id];
         let lx = d.px;
         let ly = d.py + r + 4;
         if (pos === 'above') {
@@ -373,6 +430,11 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           lx = d.px - r - 5;
+          ly = d.py;
+        } else if (pos === 'right') {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          lx = d.px + r + 5;
           ly = d.py;
         }
         ctx.strokeText(text, lx, ly);
@@ -390,6 +452,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (MIRROR_X) nodes.forEach((d) => (d.x = 2 * center.x - d.x));
   fitView();
   sim.on('tick', draw);
+  sim.on('end', placeLabels);
+  if (document.fonts) document.fonts.ready.then(placeLabels); // 글꼴이 늦게 와도 이름 너비를 다시 잼
   sim.alpha(0.05).restart();
   draw();
   if (DRIFT) {
@@ -601,6 +665,7 @@ document.addEventListener('DOMContentLoaded', () => {
     scale = Math.min(1.2, (area.x1 - area.x0) / (bx1 - bx0), (area.y1 - area.y0) / (by1 - by0));
     tx = (area.x0 + area.x1) / 2 - scale * ((bx0 + bx1) / 2);
     ty = (area.y0 + area.y1) / 2 - scale * ((by0 + by1) / 2);
+    placeLabels();
   }
 
   // ---------- Zoom ----------
@@ -609,6 +674,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tx = cx - (cx - tx) * (next / scale);
     ty = cy - (cy - ty) * (next / scale);
     scale = next;
+    placeLabels();
     draw();
   }
 
